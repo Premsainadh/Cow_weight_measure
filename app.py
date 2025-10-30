@@ -124,17 +124,32 @@ def predict():
     if 'image' not in request.files:
         return jsonify({"error": "No image uploaded!"}), 400
 
-    image = request.files['image']
+    # Get the uploaded image
+    uploaded_image = request.files['image']
 
+    # === Step 1: Save temporarily and compress ===
+    temp_path = "temp_input_image.jpg"
+    uploaded_image.save(temp_path)
+
+    # Compress image before inference
+    compressed_image_buffer = compress_image_in_memory(temp_path, max_size_mb=2)
+
+    # === Step 2: Fetch environment variables ===
     api_key = os.getenv("ROBOFLOW_API_KEY")
     model_id = os.getenv("MODEL_ID")
 
     if not api_key or not model_id:
         return jsonify({"error": "API key or Model ID not set in environment!"}), 500
 
-    measures = run_inference(image, api_key, model_id, scale_factor=0.071)
+    # === Step 3: Run inference on the compressed image ===
+    measures = run_inference(compressed_image_buffer, api_key, model_id, scale_factor=0.071)
+
+    # Cleanup
+    os.remove(temp_path)
+
     return jsonify({"measurements": measures})
 
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=8000)
+
